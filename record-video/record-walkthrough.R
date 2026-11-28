@@ -38,10 +38,15 @@ app_port       <- if (length(args) >= 4) as.integer(args[[4]]) else 8200L
 debug_port     <- if (length(args) >= 5) as.integer(args[[5]]) else 9222L
 
 out_mp4 <- normalizePath(out_mp4, mustWork = FALSE)
+# The screen is captured to a raw file first. Only a run that finishes without
+# errors replaces out_mp4 (compressed for the web) and its poster thumbnail, so a
+# failed run leaves the previous video in place.
+raw_mp4 <- tempfile("sd_raw_", fileext = ".mp4")
 
 SD_LIB_DIR <- file.path(script_dir, "lib") # so inject_cursor() finds cursor.js
 source(file.path(script_dir, "lib", "helpers.R"))
 source(file.path(script_dir, "lib", "record.R"))
+source(file.path(script_dir, "lib", "finish.R"))
 
 cat("\n=== Recording walkthrough ===\n")
 cat("Template:   ", template_dir, "\n")
@@ -61,7 +66,7 @@ tryCatch(
     Sys.sleep(1)
     crop <- window_crop()
     if (is.null(crop)) cat("[note] window bounds unavailable; recording full screen\n")
-    start_recording(out_mp4, crop = crop)
+    start_recording(raw_mp4, crop = crop)
     Sys.sleep(0.3)
 
     # The walkthrough script answers every question using the helpers.
@@ -78,10 +83,20 @@ tryCatch(
 stop_recording()
 teardown(template_dir, app_port, debug_port)
 
-if (file.exists(out_mp4)) {
-  size_kb <- round(file.info(out_mp4)$size / 1024)
-  cat(sprintf("\nVideo saved: %s (%d KB)\n", out_mp4, size_kb))
+if (ok && file.exists(raw_mp4)) {
+  ok <- tryCatch({
+    compress_video(raw_mp4, out_mp4)
+    make_thumbnail(out_mp4, file.path(dirname(out_mp4), "video-thumbnail.png"))
+    TRUE
+  }, error = function(e) { cat("\n[ERROR] ", conditionMessage(e), "\n"); FALSE })
+  if (ok) {
+    size_mb <- file.info(out_mp4)$size / 1024^2
+    cat(sprintf("\nVideo saved: %s (%.1f MB)\n", out_mp4, size_mb))
+    cat("Thumbnail saved:", file.path(dirname(out_mp4), "video-thumbnail.png"), "\n")
+    if (size_mb > 20) cat("[WARN] Over jsDelivr's 20 MB limit; it will not serve this file.\n")
+  }
 } else {
-  cat("\n[WARN] No video file was produced.\n")
+  cat("\n[WARN] No video was kept; the previous one (if any) is unchanged.\n")
 }
+unlink(raw_mp4)
 cat(if (ok) "=== Done ===\n" else "=== Finished with errors ===\n")

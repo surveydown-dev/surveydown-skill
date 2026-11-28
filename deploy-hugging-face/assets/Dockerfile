@@ -24,7 +24,7 @@ RUN . /etc/os-release \
     && echo "options(repos = c(P3M = 'https://packagemanager.posit.co/cran/__linux__/$VERSION_CODENAME/latest'))" \
        >> /usr/local/lib/R/etc/Rprofile.site
 
-# ---- surveydown (dev v1.3.0 from GitHub; CRAN only has 1.0.1) ----
+# ---- surveydown (development version from GitHub main; CRAN lags behind) ----
 RUN R -q -e "install.packages('pak')" \
     && R -q -e "pak::pak('surveydown-dev/surveydown')"
 

@@ -38,7 +38,7 @@ start_recording <- function(outfile, fps = 30, screen = NULL, crop = NULL) {
   vf <- if (!is.null(crop)) sprintf("-vf 'crop=%s'", crop) else ""
   # Encoder flags chosen for broad seek/preview compatibility (esp. macOS
   # Quick Look, which seeks by keyframe and dislikes variable frame rate):
-  #   -vsync cfr -r N         force constant frame rate
+  #   -fps_mode cfr -r N      force constant frame rate (-vsync before ffmpeg 5.1)
   #   -g K -keyint_min K      a keyframe every ~0.5s so scrubbing/previews
   #   -sc_threshold 0         land on a fresh, fully-decodable frame
   # (No -movflags +faststart: it post-processes on exit and could corrupt the
@@ -48,7 +48,7 @@ start_recording <- function(outfile, fps = 30, screen = NULL, crop = NULL) {
     paste(
       "ffmpeg -y -f avfoundation -capture_cursor 1 -framerate %d -i '%d:none'",
       "%s -vcodec libx264 -preset veryfast -pix_fmt yuv420p",
-      "-vsync cfr -r %d -g %d -keyint_min %d -sc_threshold 0 '%s'",
+      "-fps_mode cfr -r %d -g %d -keyint_min %d -sc_threshold 0 '%s'",
       "> /tmp/sd_record_ffmpeg.log 2>&1 & echo $!"
     ),
     fps, screen, vf, fps, keyint, keyint, outfile

@@ -14,16 +14,16 @@ question type is driven the same way the package's own tests drive it.
 ```
 record-video/
 ├── record-walkthrough.R          # orchestrator (entry point)
+├── thumbnail.R                   # remake a video's poster thumbnail
 ├── lib/
 │   ├── helpers.R                 # headed Chrome + ChromeRemote + input drivers
-│   └── record.R                  # ffmpeg avfoundation screen capture
+│   ├── record.R                  # ffmpeg avfoundation screen capture
+│   └── finish.R                  # web compression + poster thumbnail
 └── walkthroughs/
     └── reactive_drilldown.R      # per-template answer script
 ```
 
-The generated `.mp4` is written **into the template folder** it documents
-(e.g. `templates/template_reactive_drilldown/template_reactive_drilldown.mp4`),
-not under the skill.
+The generated `video-recording.mp4` and its poster `video-thumbnail.png` are written **into the template folder** they document (e.g. `templates/template_reactive_drilldown/video-recording.mp4`), not under the skill.
 
 The orchestrator:
 
@@ -49,6 +49,7 @@ The orchestrator:
    earlier ones).
 5. **Stops recording** (SIGINT so ffmpeg finalizes the mp4) and tears down the
    browser and app.
+6. **Finishes the video** (`lib/finish.R`), only when the run had no errors: compresses the raw capture to 1080p (CRF 25, faststart), which keeps it well under jsDelivr's 20 MB limit, writes it over `video-recording.mp4`, and makes `video-thumbnail.png` from its first frame. The screen is captured to a temporary file, so a failed run leaves the previous video and thumbnail in place.
 
 ## Requirements (macOS)
 
@@ -75,8 +76,7 @@ Rscript record-walkthrough.R \
 ```
 
 Arguments: `<template_dir> <walkthrough.R> [out.mp4] [app_port] [debug_port]`.
-If `out.mp4` is omitted it defaults to `<template_dir>/<template_name>.mp4`
-(the video lives next to the survey it documents). Ports default to 8200/9222.
+If `out.mp4` is omitted it defaults to `<template_dir>/video-recording.mp4` (the video lives next to the survey it documents). The thumbnail is always `video-thumbnail.png` next to the video. Ports default to 8200/9222.
 
 ## Adding a walkthrough for another template
 
@@ -148,11 +148,14 @@ the template's git-ignored `.env`; the recorder never touches it.
   glides the cursor onto it before acting — so the working location is always
   on camera and the scroll reads as a smooth pan, not a jump.
 - **Quick Look-friendly encoding.** `lib/record.R` encodes constant 30fps
-  (`-vsync cfr -r 30`) with a keyframe every ~0.5s
+  (`-fps_mode cfr -r 30`; ffmpeg 9 dropped the older `-vsync`) with a keyframe every ~0.5s
   (`-g 15 -keyint_min 15 -sc_threshold 0`). macOS Quick Look (Space preview)
   seeks by keyframe without decoding forward, so sparse keyframes (libx264's
   default ~8s) made it show stale, half-decoded frozen frames; frequent
   keyframes + CFR fix that. Full players (IINA/mpv) were never affected.
+- **A UTF-8 locale for the app.** The survey app is started with `LANG`/`LC_ALL` set to `en_US.UTF-8`. Started from a shell with no locale (the C locale), knitr writes accented text such as "Adélie" as "Ad<U+00E9>lie".
+- **No sign-in chip.** The throwaway Chrome profile sets `signin.allowed` (and `signin.allowed_on_next_startup`, which Chrome copies over it at launch) to false, so a new profile's "Sign in to Chrome?" chip stays out of the toolbar.
+- **Keep other windows off the browser.** The capture is a fixed area of the screen, so a window moved or opened over the Chrome window is recorded too. Look through the finished video (a few frames from `ffmpeg -ss <t>`) before publishing it.
 - **Launch URL parameters.** Set `SD_URL_QUERY` (e.g.
   `SD_URL_QUERY="?id_a=a123&id_b=b234&id_c=c345"`) to start the survey with a
   query string present when the Shiny session connects (`sd_get_url_pars()`
@@ -222,33 +225,16 @@ README markup (for a **Video** template; for a **Demo** template put this sectio
 
 ### The poster thumbnail
 
-Use the **first frame** of the recording (it shows the template title) and draw a
-**centered play button** so it reads as a video. Save as **PNG**.
+The recorder makes it after each run: the **first frame** of the recording (it shows the template title) at 1280×720 with a **centered play button**, saved as PNG. To remake it for an existing video:
 
 ```bash
-# 1. first frame, scaled to 1280 wide
-ffmpeg -y -ss 0 -i video-recording.mp4 -frames:v 1 -vf "scale=1280:-2" /tmp/ff.png
-```
-
-```python
-# 2. overlay a play button (Python Pillow) -> video-thumbnail.png
-from PIL import Image, ImageDraw
-img = Image.open("/tmp/ff.png").convert("RGBA")
-W, H = img.size
-ov = Image.new("RGBA", img.size, (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
-cx, cy, r = W // 2, H // 2, 72
-d.ellipse([cx-r, cy-r, cx+r, cy+r], fill=(0, 0, 0, 150))
-d.ellipse([cx-r, cy-r, cx+r, cy+r], outline=(255, 255, 255, 210), width=4)
-tx, ty = 26, 38
-d.polygon([(cx-tx+6, cy-ty), (cx-tx+6, cy+ty), (cx+tx+10, cy)], fill=(255, 255, 255, 235))
-Image.alpha_composite(img, ov).convert("RGB").save("video-thumbnail.png")
+Rscript thumbnail.R ../../templates/<template>/video-recording.mp4
 ```
 
 ### jsDelivr gotchas
 
 - **20 MB hard limit per file.** Above it, jsDelivr returns
-  `403 "File size exceeded the configured limit of 20 MB."` Compress oversized
-  recordings first, e.g.:
+  `403 "File size exceeded the configured limit of 20 MB."` The recorder compresses every video (`lib/finish.R`) and warns if one is still over the limit. The same compression by hand:
   ```bash
   ffmpeg -i video-recording.mp4 -vf scale=1920:-2 -c:v libx264 -preset medium \
     -crf 25 -pix_fmt yuv420p -movflags +faststart -an out.mp4

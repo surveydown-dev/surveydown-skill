@@ -41,7 +41,8 @@ survey.)
    2. **On Hugging Face:** the same six `SD_*` values must exist as Space
       **Secrets** (not public Variables); `sd_db_connect()` reads them from the
       environment. Until they are set, the live survey runs but shows a "DATABASE
-      NOT CONNECTED — responses are not being saved" banner.
+      NOT CONNECTED — Responses are not being saved. Check your database
+      configuration." banner.
       - **Automatic (default):** when the survey is in `mode: database` and a real
         `.env` sits next to it, **`deploy.sh` syncs the secrets for you** after the
         push — it calls `set-secrets.sh`, which reads the `.env` and pushes each
@@ -306,7 +307,7 @@ Whether to pause others, upgrade, or change hosts is the user's decision.
 `assets/Dockerfile` is the same for every survey. The R packages a given survey
 needs are written to `packages.txt` (derived from its `library()`/`require()`
 calls), so there is one Dockerfile to maintain. surveydown installs from GitHub
-(dev v1.3.0; CRAN only has 1.0.1). The Quarto CLI is pinned to a direct download
+(the development version on `main`; CRAN lags behind). The Quarto CLI is pinned to a direct download
 URL (the GitHub API gets rate-limited / 403 on build servers). A survey needing an
 unusual system library may need a one-line edit to the Dockerfile.
 

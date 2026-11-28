@@ -65,8 +65,10 @@ launch_app <- function(app_dir, port, clean = TRUE) {
   }
 
   cat("Launching survey app from", app_dir, "...\n")
+  # A UTF-8 locale for the render: in the C locale (a shell or launchd job with
+  # no LANG) knitr writes accented text such as "Ad\u00e9lie" as "Ad<U+00E9>lie".
   system(sprintf(
-    "Rscript -e 'shiny::runApp(\"%s\", port = %d)' > /tmp/sd_record_app.log 2>&1 &",
+    "LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 Rscript -e 'shiny::runApp(\"%s\", port = %d)' > /tmp/sd_record_app.log 2>&1 &",
     normalizePath(app_dir), port
   ))
   up <- FALSE
@@ -106,11 +108,14 @@ launch_browser <- function(debug_port = 9222, width = 1280, height = 720,
   # The launch flags alone don't suppress the translate bubble on a machine
   # whose OS locale differs from the page (e.g. a Chinese-locale Mac viewing an
   # English page); the profile's accept_languages + translate.enabled do.
+  # signin.allowed = false keeps Chrome's "Sign in to Chrome?" chip out of the
+  # toolbar, where a new profile otherwise shows it for the first seconds.
+  # Chrome copies allowed_on_next_startup over it at launch, so set both.
   default_dir <- file.path(chrome_profile, "Default")
   dir.create(default_dir, recursive = TRUE, showWarnings = FALSE)
   writeLines(
     paste0(
-      '{"translate":{"enabled":false},',
+      '{"translate":{"enabled":false},"signin":{"allowed":false,"allowed_on_next_startup":false},',
       '"intl":{"accept_languages":"en-US,en","selected_languages":"en-US,en"}}'
     ),
     file.path(default_dir, "Preferences")

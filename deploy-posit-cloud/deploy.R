@@ -145,10 +145,25 @@ if (cfg$secrets && identical(cfg$mode, "database")) {
   }
 }
 
+# ---- Where Connect Cloud gets surveydown -------------------------------------
+# rsconnect writes each package's source into the manifest from the LOCAL install,
+# and Connect Cloud installs that same source. A surveydown installed from a local
+# checkout (devtools::install) records no source, so Connect Cloud would look for
+# that version on CRAN. Install it from GitHub instead; a branch works too
+# (pak::pak("surveydown-dev/surveydown@v1.4.0-ui-improve")).
+sd_desc <- suppressWarnings(utils::packageDescription("surveydown"))
+if (!is.list(sd_desc))
+  die("the 'surveydown' package is not installed. Install it with pak::pak('surveydown-dev/surveydown').")
+if (is.null(sd_desc$RemoteType) && !identical(sd_desc$Repository, "CRAN"))
+  die("surveydown %s was installed from a local checkout, which Connect Cloud cannot install. Reinstall it from GitHub: pak::pak('surveydown-dev/surveydown@<branch or commit>').", sd_desc$Version)
+note("surveydown %s from %s", sd_desc$Version,
+     if (is.null(sd_desc$RemoteType)) "CRAN" else
+       sprintf("GitHub %s/%s@%s", sd_desc$RemoteUsername %||% "", sd_desc$RemoteRepo %||% "", substr(sd_desc$RemoteSha %||% "", 1, 7)))
+
 # ---- 0. Rebuild the _survey/ cache (delete + re-render) -----------------------
 # Ship a freshly rendered _survey/ so Connect Cloud cold starts IMPORT the cache
 # instead of re-running Quarto every time. DELETE any existing _survey/ first, then
-# regenerate the full 5-file cache headlessly: sd_ui() writes survey.html +
+# regenerate the full cache (five files and fonts/) headlessly: sd_ui() writes survey.html +
 # head.rds + settings.yml (the render); run_config() adds pages.rds + questions.yml
 # (the parse). Output is discarded. (Literally launching app.R would block and only
 # write 3 of the 5 files without a browser session; this is the headless equivalent.)
@@ -162,7 +177,10 @@ writeLines(c(
   "invisible(sd_ui())",
   "surveydown:::run_config()"
 ), gen)
-status <- system2("Rscript", gen, stdout = FALSE, stderr = FALSE)
+# A UTF-8 locale: in the C locale knitr writes accented text ("Ad\u00e9lie") as
+# "Ad<U+00E9>lie", and the shipped cache would carry it.
+status <- system2("Rscript", gen, stdout = FALSE, stderr = FALSE,
+                  env = c("LANG=en_US.UTF-8", "LC_ALL=en_US.UTF-8"))
 unlink(gen)
 sv <- list.files(file.path(cfg$dir, "_survey"))
 if (status == 2L) die("the 'surveydown' package is not installed — cannot pre-render _survey/. install.packages it (or pak::pak the dev version).")

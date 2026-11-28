@@ -154,7 +154,7 @@ the mode still saves to the CSV.
   - A successful `sd_db_connect()` prints **"Successfully connected to the
     database."** in the R console.
   - If credentials are missing/wrong, the app still launches but shows a
-    **"DATABASE NOT CONNECTED — responses are not being saved"** banner, and the
+    **"DATABASE NOT CONNECTED — Responses are not being saved. Check your database configuration."** banner, and the
     console reports which `SD_*` values are missing. Fix the `.env` and rerun.
   - If connection details look correct but it still won't connect, try
     `sd_db_connect(gssencmode = "disable")` (some networks block GSSAPI; `"auto"`

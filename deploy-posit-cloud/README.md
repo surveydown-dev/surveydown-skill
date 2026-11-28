@@ -96,6 +96,7 @@ Trade-offs to know:
   also needs every R package the survey uses **installed locally** — you run the
   survey locally, so they are — because it snapshots them into the deploy (no
   Dockerfile, no `packages.txt`).
+- **surveydown installed from CRAN or GitHub**, not from a local checkout. Connect Cloud installs the same source the local package records, and a `devtools::install()` build records none, so `deploy.R` stops on it. To deploy a version that is not released yet, install its branch: `pak::pak("surveydown-dev/surveydown@v1.4.0-ui-improve")`.
 - A surveydown survey directory containing `app.R` and `survey.qmd`.
 - A one-time Connect Cloud login (below).
 
@@ -167,7 +168,7 @@ account, reads the survey's `mode` from `survey.qmd`, then hands off to
 `deploy.R`, which:
 
 0. **Rebuilds the `_survey/` cache** so cold starts are fast (see below): it
-   **deletes** any existing `_survey/`, then regenerates the 5 cache files headlessly
+   **deletes** any existing `_survey/`, then regenerates the cache (five files and the `fonts/` folder) headlessly
    via `sd_ui()` + `surveydown:::run_config()` (in sync with the current `survey.qmd`).
 1. **Adds a transient managed `.Rprofile`** (from `assets/Rprofile`) to the survey
    folder — this makes the shipped cache authoritative on cold starts (see below).
