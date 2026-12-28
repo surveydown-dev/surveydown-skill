@@ -1,6 +1,6 @@
 # Connecting a database to a surveydown survey
 
-Switch a survey from throwaway local storage to a **durable PostgreSQL database**
+Switch a survey from throwaway local storage to a **durable PostgreSQL or SQLite database**
 so responses survive restarts and are collected for real. This is what makes
 `mode: database` work.
 
@@ -34,13 +34,48 @@ Ask whether the user already has a **Supabase** (recommended) or other PostgreSQ
 database they can use.
 
 - **Yes, I have credentials** → go to **Step 3**.
-- **No / not sure** → walk them through creating a free Supabase database in
+- **No, and the host keeps files (such as Ricochet)** → use **SQLite**, described below.
+- **No, and the host does not** → walk them through creating a free Supabase database in
   **Step 2**, then continue.
 
 surveydown stores data on **any** PostgreSQL database. The docs recommend
 [Supabase](https://supabase.com) as a free, easy option, so that's the default
 path below — but if the user already has another PostgreSQL host (RDS, Neon,
 self-hosted, …), skip Step 2 and use those credentials in Step 3.
+
+### SQLite: use this when there is no PostgreSQL database
+
+SQLite stores responses in a file, so there is no account, server, or password.
+It needs surveydown 1.5.0 or newer and the `RSQLite` package.
+
+1. Load RSQLite and set the path in `app.R` before connecting:
+
+   ```r
+   library(surveydown)
+   library(RSQLite)
+
+   Sys.setenv(SD_URL = "sqlite://persistent/responses.sqlite3")
+   db <- sd_db_connect()
+   ```
+
+   surveydown creates the folder, the file, and the `responses` table.
+   Remove any `SD_URL` from a local `.env`, because `sd_db_connect()` loads that file
+   and would use its value instead.
+2. Keep responses out of git:
+
+   ```bash
+   grep -qxF 'persistent/' .gitignore 2>/dev/null || echo 'persistent/' >> .gitignore
+   ```
+3. Continue at **Step 4**. Skip Steps 2 and 3, which are only for PostgreSQL.
+
+**Check the host before choosing SQLite.** The file has to be on storage that is kept
+across restarts and deploys. [Ricochet](../deploy-ricochet/SKILL.md) keeps
+`persistent/`, so SQLite is recommended there. Hugging Face Spaces, Google Cloud Run,
+and Posit Connect Cloud wipe the app's files, so use PostgreSQL on those.
+
+SQLite writes new responses to `responses.sqlite3-wal` first. To copy the data, stop
+the app or copy that file together with `responses.sqlite3`, and keep both names
+unchanged.
 
 ### Step 2 — Create a Supabase database (only if they have none)
 
@@ -89,10 +124,8 @@ surveydown::sd_db_config(
 `sd_db_config()` writes the `.env` **and appends `.env` to `.gitignore`**, so the
 secret can't be committed.
 
-> **Note — no `url =` shortcut:** `sd_db_config()` takes the **six fields** above;
-> it has **no `url =` argument** (older docs implied one). So **parse the Supabase
-> connection URL yourself** into the six fields (see Credential reference) and pass
-> them, or enter them at the interactive prompts.
+> **Note — `url =` works too:** `sd_db_config(url = "postgresql://...")` takes the whole
+> connection string, and prompts for the password and table name if they are missing.
 
 **Fallback — hand-write `.env`** (e.g. no R handy). Create `.env` in the survey
 folder:
@@ -142,7 +175,7 @@ The three modes:
 - **`preview`** — responses go to a local `preview_data.csv`; any DB connection is
   **ignored**. Default for new templates; good for testing.
 - **`local`** — responses go to a local `local_data.csv`; no database.
-- **`database`** — responses go to the connected PostgreSQL database. The only
+- **`database`** — responses go to the connected PostgreSQL or SQLite database. PostgreSQL is the only
   **durable** option on ephemeral hosts.
 
 Only `mode: database` actually writes to the database — connecting without flipping
@@ -152,7 +185,7 @@ the mode still saves to the CSV.
 
 - **Locally:** open `app.R` and *Run App* (or `shiny::runApp()` in the folder).
   - A successful `sd_db_connect()` prints **"Successfully connected to the
-    database."** in the R console.
+    database."** in the R console, or "Connected to" and the file path for SQLite.
   - If credentials are missing/wrong, the app still launches but shows a
     **"DATABASE NOT CONNECTED — Responses are not being saved. Check your database configuration."** banner, and the
     console reports which `SD_*` values are missing. Fix the `.env` and rerun.
@@ -204,12 +237,13 @@ postgresql://<SD_USER>:<SD_PASSWORD>@<SD_HOST>:<SD_PORT>/<SD_DBNAME>
   sections for specifics:
   [`deploy-hugging-face/`](../deploy-hugging-face/README.md) (auto-syncs `.env` →
   Space Secrets), [`deploy-google-cloud/`](../deploy-google-cloud/README.md),
-  [`deploy-posit-cloud/`](../deploy-posit-cloud/README.md).
+  [`deploy-posit-cloud/`](../deploy-posit-cloud/README.md),
+  [`deploy-ricochet/`](../deploy-ricochet/SKILL.md).
 
 ## When unsure
 
 Fetch the authoritative data-storage doc (it regenerates on every site build):
 **<https://www.surveydown.org/docs/storing-data.llms.md>**. Prefer it over memory —
-and where it disagrees with the installed package (e.g. the `url =` argument above),
+and where it disagrees with the installed package,
 trust the **real package** behavior. See "Authoritative docs" in the top-level
 [`SKILL.md`](../SKILL.md).

@@ -11,18 +11,19 @@ routes to the right task doc.
 | Task | Comments |
 |------|----------|
 | Create a new survey | Start from a basic template or your own preferred topic |
-| Connect a database | Guides you through a Supabase connection or any other PostgreSQL database connection |
-| Deploy online | Supports Posit Connect Cloud, Hugging Face Spaces, and Google Cloud Run |
+| Connect a database | Guides you through a Supabase connection or any other PostgreSQL database connection, or SQLite if you have no PostgreSQL database |
+| Deploy online | Supports Posit Connect Cloud, Hugging Face Spaces, Google Cloud Run, and Ricochet |
 | Video walkthrough | Automatically goes through the full survey and records it into a video clip |
 
 Each section lives in its own folder with a `README.md` guide and its tooling.
 Authoring starts with [`create-survey/`](create-survey/README.md) (scaffold from a
 template or compose a custom survey) and, once a survey exists,
-[`connect-database/`](connect-database/README.md) (wire it to PostgreSQL/Supabase
-and switch to `mode: database`). Deployment is fully implemented for all three
+[`connect-database/`](connect-database/README.md) (wire it to PostgreSQL/Supabase or SQLite
+and switch to `mode: database`). Deployment is fully implemented for all four
 hosts — [`deploy-hugging-face/`](deploy-hugging-face/README.md),
-[`deploy-google-cloud/`](deploy-google-cloud/README.md), and
-[`deploy-posit-cloud/`](deploy-posit-cloud/README.md).
+[`deploy-google-cloud/`](deploy-google-cloud/README.md),
+[`deploy-posit-cloud/`](deploy-posit-cloud/README.md), and
+[`deploy-ricochet/`](deploy-ricochet/SKILL.md).
 
 ## Install (Claude Code)
 

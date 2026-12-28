@@ -87,7 +87,7 @@ like `questions.yml`, `images/`). Confirm the folder contents back to the user.
 - Point the user at how to **preview locally**: open `app.R` in RStudio and click
   *Run App*, or run `shiny::runApp()` in the survey folder.
 - Offer the obvious follow-ups: **connect a database** (durable responses) or
-  **deploy** (Hugging Face / Posit Connect Cloud / Google Cloud Run).
+  **deploy** (Hugging Face / Posit Connect Cloud / Google Cloud Run / Ricochet).
 
 ## Template catalog (name → what it shows)
 
@@ -210,8 +210,9 @@ shapes and setting names against a real template or the `.llms.md` docs first.
 The survey is now the source of truth. Next steps, each in its own section:
 
 - **Durable responses** → [`connect-database/`](../connect-database/README.md)
-  (Supabase / PostgreSQL, then flip `mode: database`).
+  (Supabase / PostgreSQL or SQLite, then flip `mode: database`).
 - **Publish online** → [`deploy-hugging-face/`](../deploy-hugging-face/README.md),
-  [`deploy-posit-cloud/`](../deploy-posit-cloud/README.md), or
-  [`deploy-google-cloud/`](../deploy-google-cloud/README.md).
+  [`deploy-posit-cloud/`](../deploy-posit-cloud/README.md),
+  [`deploy-google-cloud/`](../deploy-google-cloud/README.md), or
+  [`deploy-ricochet/`](../deploy-ricochet/SKILL.md).
 - **Record a walkthrough** → [`record-video/`](../record-video/README.md).
